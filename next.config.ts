@@ -68,6 +68,10 @@ const APP_LOCALE = ["en", "pt", "es", "ko"].includes(process.env.NEXT_PUBLIC_APP
   : "en";
 
 const nextConfig: NextConfig = {
+  webpack(config) {
+    config.resolve.alias["@app-messages"] = `${process.cwd()}/messages/${APP_LOCALE}.json`;
+    return config;
+  },
   turbopack: {
     resolveAlias: {
       "@app-messages": `./messages/${APP_LOCALE}.json`,
@@ -163,3 +167,5 @@ const nextConfig: NextConfig = {
 };
 
 export default withNextIntl(nextConfig);
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+initOpenNextCloudflareForDev();
