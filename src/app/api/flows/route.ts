@@ -32,53 +32,50 @@ async function requireUser(): Promise<
 }
 
 export async function GET() {
-  const guard = await requireUser()
-  if (!guard.ok) {
-    return NextResponse.json(guard.body, { status: guard.status })
-  }
-  const { supabase } = guard
+  try {
+    const guard = await requireUser()
+    if (!guard.ok) {
+      return NextResponse.json(guard.body, { status: guard.status })
+    }
+    const { supabase } = guard
 
-  const { data, error } = await supabase
-    .from('flows')
-    .select('*')
-    .order('created_at', { ascending: false })
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 })
+    // Only the columns the list page renders (FlowRow in
+    // src/app/(dashboard)/flows/page.tsx), capped — select('*')
+    // unbounded serialized the whole table in the Worker.
+    const { data, error } = await supabase
+      .from('flows')
+      .select(
+        'id,name,description,status,trigger_type,trigger_config,execution_count,last_executed_at,created_at,updated_at',
+      )
+      .order('created_at', { ascending: false })
+      .limit(200)
+    if (error) {
+      return NextResponse.json({ error: error.message }, { status: 500 })
+    }
+    return NextResponse.json({ flows: data ?? [] })
+  } catch (err) {
+    return toErrorResponse(err)
   }
-  return NextResponse.json({ flows: data ?? [] })
 }
 
 export async function POST(request: Request) {
   // Creating a flow is a write — the RLS flows_insert policy requires
   // `agent`, but this route inserts via the service-role client which
   // bypasses RLS, so the role must be enforced here.
+  // requireRole already resolves user + account — reuse its
+  // context instead of a second getUser() (requireUser) and a
+  // repeated profiles query. `flows.account_id` is NOT NULL
+  // post-017; ctx.accountId is guaranteed present when
+  // requireRole resolves, and its ForbiddenError covers the
+  // profile-not-linked case the old manual check handled.
+  let ctx
   try {
-    await requireRole('agent')
+    ctx = await requireRole('agent')
   } catch (err) {
     return toErrorResponse(err)
   }
-
-  const guard = await requireUser()
-  if (!guard.ok) {
-    return NextResponse.json(guard.body, { status: guard.status })
-  }
-  const { userId, supabase } = guard
-
-  // Resolve the caller's account_id — `flows.account_id` is NOT NULL
-  // post-017, so an INSERT without it trips the not-null constraint
-  // even though the admin client below bypasses RLS.
-  const { data: profile } = await supabase
-    .from('profiles')
-    .select('account_id')
-    .eq('user_id', userId)
-    .single()
-  const accountId = profile?.account_id as string | undefined
-  if (!accountId) {
-    return NextResponse.json(
-      { error: t('common.profileNotLinked') },
-      { status: 403 },
-    )
-  }
+  const userId = ctx.userId
+  const accountId = ctx.accountId
 
   const body = (await request.json().catch(() => null)) as
     | {
