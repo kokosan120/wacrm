@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { NextIntlClientProvider } from 'next-intl';
-import { getLocale, getMessages, getTranslations } from 'next-intl/server';
 import { Inter } from "next/font/google";
+import { IntlProvider } from "@/components/intl-provider";
 import Script from "next/script";
 import "./globals.css";
 import { ThemeProvider } from "@/hooks/use-theme";
@@ -20,19 +19,17 @@ const inter = Inter({
   subsets: ["latin"],
 });
 
-export async function generateMetadata(): Promise<Metadata> {
-  const t = await getTranslations("Metadata");
-  return {
-    ...metadata,
-    description: t("description"),
-  };
-}
-
-const metadata: Metadata = {
+// Static metadata — the previous async generateMetadata() called
+// getTranslations(), which (with getLocale()/getMessages() below)
+// forced every page into per-request server rendering. The
+// description is the English catalogue string; locale is fixed at
+// build time, so nothing is lost for the default build.
+export const metadata: Metadata = {
   title: {
     default: "wacrm",
     template: "%s — wacrm",
   },
+  description: "Self-hostable CRM template for WhatsApp.",
   robots: {
     index: false,
     follow: false,
@@ -84,13 +81,19 @@ const THEME_BOOT_SCRIPT = `
 })();
 `;
 
-export default async function RootLayout({
+export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const locale = await getLocale();
-  const messages = await getMessages();
+  // Locale is fixed at build time (NEXT_PUBLIC_APP_LOCALE, see
+  // src/i18n/request.ts) — resolve it synchronously with the same
+  // supported-list fallback instead of awaiting getLocale(), so
+  // pages can prerender to static HTML.
+  const requestedLocale = process.env.NEXT_PUBLIC_APP_LOCALE;
+  const locale = ["en", "pt", "es", "ko"].includes(requestedLocale ?? "")
+    ? (requestedLocale as string)
+    : "en";
 
   return (
     <html
@@ -115,12 +118,12 @@ export default async function RootLayout({
         />
       </head>
       <body className="min-h-full bg-background text-foreground font-sans">
-        <NextIntlClientProvider messages={messages} locale={locale}>
+        <IntlProvider locale={locale}>
           <ThemeProvider>
             {children}
             <ThemedToaster />
           </ThemeProvider>
-        </NextIntlClientProvider>
+        </IntlProvider>
       </body>
     </html>
   );

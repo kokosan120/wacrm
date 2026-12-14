@@ -2,6 +2,29 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  // Protected pages - redirect to login if not authenticated
+  // Every top-level route under src/app/(dashboard)/ belongs here —
+  // middleware.test.ts reads that directory and fails on a missing one.
+  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
+
+  // Only three checks below use the auth result: auth pages,
+  // protected pages, and non-webhook /api/whatsapp/*. Everything
+  // else (webhooks, cron, /api/v1/*, public pages, /icon) has its
+  // own auth or needs none — skip the Supabase client + getUser()
+  // network call entirely for those. On the Cloudflare free plan
+  // that round trip is a large share of the 10ms CPU budget, and
+  // skipping it also removes a refresh-token rotation race from
+  // requests that never needed a session.
+  const needsAuth =
+    protectedPaths.some(path => pathname.startsWith(path)) ||
+    pathname === '/login' ||
+    pathname === '/signup' ||
+    pathname === '/forgot-password' ||
+    (pathname.startsWith('/api/whatsapp/') && !pathname.includes('/webhook'))
+  if (!needsAuth) return NextResponse.next()
+
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -23,7 +46,18 @@ export async function middleware(request: NextRequest) {
     }
   )
 
-  const { data: { user } } = await supabase.auth.getUser()
+  // A thrown fetch error here (Auth 5xx, network blip) must not 500
+  // the whole request — treat it as unauthenticated and let the
+  // redirect / 401 logic below handle it. Cookies already written
+  // by setAll() before the throw still ride along via
+  // withRefreshedCookies.
+  let user = null
+  try {
+    const { data } = await supabase.auth.getUser()
+    user = data.user
+  } catch {
+    user = null
+  }
 
   // getUser() transparently refreshes an expired access token, which
   // ROTATES the refresh token and writes the new cookies onto
@@ -69,11 +103,7 @@ export async function middleware(request: NextRequest) {
     return withRefreshedCookies(NextResponse.redirect(url))
   }
 
-  // Protected pages - redirect to login if not authenticated
-  // Every top-level route under src/app/(dashboard)/ belongs here —
-  // middleware.test.ts reads that directory and fails on a missing one.
-  const protectedPaths = ['/dashboard', '/inbox', '/contacts', '/pipelines', '/broadcasts', '/automations', '/flows', '/agents', '/notifications', '/settings']
-  if (!user && protectedPaths.some(path => request.nextUrl.pathname.startsWith(path))) {
+  if (!user && protectedPaths.some(path => pathname.startsWith(path))) {
     const url = request.nextUrl.clone()
     url.pathname = '/login'
     return withRefreshedCookies(NextResponse.redirect(url))
