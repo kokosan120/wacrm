@@ -60,6 +60,9 @@ In Meta for Developers, open your app, then WhatsApp, Configuration:
 - Send a WhatsApp message to your number: it appears in the inbox. Reply from the inbox.
 
 ## Known limits
-- **Outbound HTTP through `src/lib/webhooks/pinned-fetch.ts` fails on Workers**: webhook delivery,
-  the automation "send webhook" step, OpenAI-compatible AI providers, image-header template samples.
+- **Outbound HTTP through `src/lib/webhooks/pinned-fetch.ts` works on Workers** (webhook delivery,
+  the automation "send webhook" step, OpenAI-compatible AI providers, image-header template samples),
+  but the Workers branch gives up DNS pinning: it resolves the host and rejects private/reserved
+  answers, then native fetch resolves it again, so a hostile DNS server could rebind between the
+  check and the connection.
 - Free plan: 50 subrequests and 10 ms CPU per invocation. Large broadcasts and cron backlogs can exceed them.
