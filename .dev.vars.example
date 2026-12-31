@@ -1,0 +1,14 @@
+# Supabase project URL (also set in .env.local: inlined at build time)
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+# Supabase anon key (also set in .env.local: inlined at build time)
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+# Supabase service-role key, server only
+SUPABASE_SERVICE_ROLE_KEY=your-service-role-key
+# 64 hex chars; must match the key that encrypted the tokens already in your database
+ENCRYPTION_KEY=your-64-char-hex-key-here
+# Meta App Secret, verifies webhook signatures
+META_APP_SECRET=your-meta-app-secret
+# Shared secret for the two cron endpoints
+AUTOMATION_CRON_SECRET=generate-a-long-random-string
+# Public URL of this instance (also set in .env.local: inlined at build time)
+NEXT_PUBLIC_SITE_URL=http://localhost:8787
