@@ -4,6 +4,12 @@
   "main": ".open-next/worker.js",
   "compatibility_date": "2026-12-12",
   "compatibility_flags": ["nodejs_compat"],
+  // Workers Builds runs `wrangler deploy` on a fresh clone where
+  // .open-next/ does not exist yet; build it first so the deploy
+  // entrypoint (main above) is present.
+  "build": {
+    "command": "npx next build --webpack && npx opennextjs-cloudflare build --skipNextBuild"
+  },
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS"
