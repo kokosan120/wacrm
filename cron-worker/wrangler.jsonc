@@ -1,0 +1,19 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "wacrm-cron",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-12",
+  // Without this, fetch() to another Worker on the same account's
+  // workers.dev subdomain fails with error 1042.
+  "compatibility_flags": ["global_fetch_strictly_public"],
+  "triggers": {
+    "crons": ["*/5 * * * *"]
+  },
+  "vars": {
+    // No trailing slash.
+    "CRM_BASE_URL": "https://wacrm.<your-subdomain>.workers.dev"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
