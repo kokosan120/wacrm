@@ -177,6 +177,55 @@ Domain error codes beyond the table above: `whatsapp_not_configured`
 (400), `meta_error` (502 — the request reached Meta and it rejected the
 send), `template_malformed` (500).
 
+### `POST /api/v1/messages/record`
+
+Record a WhatsApp message that was already sent outside wacrm — for
+example by an external bot sharing the same WhatsApp number — so it
+shows in the inbox next to the customer's messages. Scope:
+`messages:send`. **Record-only: nothing is sent to Meta.** The endpoint
+finds-or-creates the contact + conversation for `phone` (E.164, same
+rule as above), inserts the outbound agent message, and updates the
+conversation's last-message fields.
+
+```bash
+curl -X POST https://your-crm.example.com/api/v1/messages/record \
+  -H "Authorization: Bearer <redacted>" \
+  -H "Content-Type: application/json" \
+  -d '{
+        "whatsapp_message_id": "wamid.…",
+        "phone": "+14155550123",
+        "direction": "outbound",
+        "type": "text",
+        "body": "Hi 👋"
+      }'
+```
+
+`whatsapp_message_id` (Meta's id for the already-sent message) and
+`phone` are required. `type` is `text` (default), `template`,
+`interactive`, or a media kind (`image` / `video` / `document` /
+`audio`); `body` is the text or media caption. Unlike the send
+endpoint, media does not need `media_url` — the message already went
+out; pass it only if you want it stored.
+
+**Idempotent on `whatsapp_message_id`:** if a message with that id
+already exists in the account, nothing is inserted and the existing
+row is returned. Response is `201` when recorded, `200` when already
+present:
+
+```json
+{
+  "data": {
+    "message_id": "…",
+    "whatsapp_message_id": "wamid.…",
+    "conversation_id": "…",
+    "contact_id": "…",
+    "contact_created": false,
+    "recorded": true,
+    "duplicate": false
+  }
+}
+```
+
 ### `GET /api/v1/contacts`
 
 List contacts, newest first. Scope: `contacts:read`. Paginated (see
