@@ -232,6 +232,16 @@ Read or update one contact. Scopes: `contacts:read` / `contacts:write`.
 pass `tags` (an array of tag names) to replace the contact's tags. A
 contact in another account returns `404`.
 
+### `DELETE /api/v1/tags/{name}`
+
+Remove one tag from every contact in the account. Scope: `contacts:write`.
+The name is matched case-insensitively, the same rule the tag writer uses,
+so `25` and ` 25 ` find the same tag. The response is
+`{ "data": { "name": "25", "tag_id": "…", "removed": 12 } }`; a name that
+matches no tag returns `200` with `removed: 0`, so repeating a clear is
+safe. Removing a tag dispatches no automation events (only `tag_added`
+dispatches), matching the dashboard's own remove action.
+
 ### `GET /api/v1/conversations`
 
 List conversations, newest first. Scope: `conversations:read`.
