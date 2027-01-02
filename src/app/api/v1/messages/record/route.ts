@@ -86,7 +86,24 @@ async function findRecordedMessage(
     console.error('[messages/record] existing-message lookup failed:', error);
     throw new SendMessageError('db_error', 'Failed to record message', 500);
   }
-  return ((data ?? [])[0] as ExistingMessage | undefined) ?? null;
+  const row = (data ?? [])[0];
+  if (!row) return null;
+  // Without generated DB types, Supabase infers the embedded
+  // conversation as an array even though this many-to-one join
+  // returns a single object at runtime. Accept either shape.
+  const conversation = Array.isArray(row.conversations)
+    ? (row.conversations[0] ?? null)
+    : row.conversations;
+  return {
+    id: row.id,
+    conversation_id: row.conversation_id,
+    conversations: conversation
+      ? {
+          account_id: conversation.account_id,
+          contact_id: conversation.contact_id,
+        }
+      : null,
+  };
 }
 
 function duplicateResponse(
